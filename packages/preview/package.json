@@ -21,7 +21,9 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist",
+    "dist/index.d.ts",
+    "dist/split",
+    "dist/all-in-one",
     "!dist/all-in-one/filens.js.br",
     "!dist/all-in-one/filens.js.gz",
     "README.md",

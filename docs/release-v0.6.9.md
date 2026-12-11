@@ -12,17 +12,18 @@ This release completes **100% of `docs/roadmap.md`** (0 unchecked items remainin
 
 | Artifact / Budget | Measured Size | Limit | Status |
 | --- | ---: | ---: | --- |
-| `filens-preview` `all-in-one` `filens.js.gz` (0.3.9) | **3,076,030 B** (2.93 MiB) | `< 4,000,000 B` | **PASS** (-924 KB headroom) |
-| `filens-preview` `all-in-one` `filens.js.br` (0.3.9) | **2,879,429 B** (2.75 MiB) | `< 4,000,000 B` | **PASS** (-1.12 MB headroom) |
-| `filens-preview@0.3.9` npm tarball (split + all-in-one) | **19.50 MiB** (20,444,863 B) | privacy checked | **PASS** |
-| `filens-preview-split@0.3.9` npm tarball (split only) | **11.24 MiB** (11,788,902 B) | privacy checked | **PASS** |
-| `dsh-filens@0.1.13` plugin tarball (469 extensions) | **11.35 MiB** (11,904,767 B) | privacy checked | **PASS** |
+| `filens-preview` `all-in-one` `filens.js.gz` (0.3.9) | **3,059,262 B** (2.92 MiB) | `< 4,000,000 B` | **PASS** (-941 KB headroom) |
+| `filens-preview` `all-in-one` `filens.js.br` (0.3.9) | **2,860,760 B** (2.73 MiB) | `< 4,000,000 B` | **PASS** (-1.14 MB headroom) |
+| `filens-preview@0.3.9` npm tarball (split + all-in-one) | **12.52 MiB** (13,131,928 B) | privacy checked | **PASS** (-35.8% vs pre-trim) |
+| `filens-preview-split@0.3.9` npm tarball (split only) | **7.71 MiB** (8,087,973 B) | privacy checked | **PASS** (-31.4% vs pre-trim) |
+| `dsh-filens@0.1.13` plugin tarball (469 extensions) | **7.82 MiB** (8,199,987 B) | privacy checked | **PASS** (-31.1% vs pre-trim) |
+| `filens-vscode@0.1.3` Marketplace VSIX | **7.92 MiB** (8,303,783 B) | — | **PASS** (-30.9% vs pre-trim) |
 | `filens-cli` 0.5.9 Windows x64 Lite ZIP estimate | **7.06 MiB** (7,398,576 B) | `< 10,000,000 B` | **PASS** (-2.60 MB headroom) |
-| `converter-dgn.wasm` (standalone, pre-`wasm-opt`) | **552,223 B** (down from 675,962 B) | — | **-18.3% (-120.8 KB)** |
-| `converter-cad.wasm` (standalone, pre-`wasm-opt`) | **871,545 B** (down from 948,736 B) | — | **-8.1% (-77.2 KB)** |
-| `converter-revit.wasm` (with linked-project merge) | **7,261,353 B** (standalone) | — | **-38.1 KB vs monolithic** |
+| `converter-dgn.wasm` (standalone + `wasm-opt -Oz`) | **521,612 B** (down from 675,962 B) | — | **-22.8% (-154.4 KB)** |
+| `converter-cad.wasm` (standalone + `wasm-opt -Oz`) | **781,633 B** (down from 948,736 B) | — | **-17.6% (-167.1 KB)** |
+| `converter-revit.wasm` (optional BIM + `wasm-opt -Oz`) | **6,446,267 B** (down from 7,258,829 B) | opt-in (`FILENS_INCLUDE_BIM=1`) | **-11.2% (-812.6 KB)** |
 
-> Note: Mobile source SDK 0.1.10 PAQ8L `< 3 MiB` ZIP archives require Rust 1.93.0 `rust-src` (`-Z build-std` + `wasm-opt -Oz`) and are packaged on macOS/CI runners via `npm run build:wasm:mobile && npm run package:sdk:mobile`.
+> Note: Heavy BIM engines (`cad/converter-revit.wasm` and `ifc/web-ifc.wasm` + `ifc-worker`) are now excluded from default preview/DSH/VS Code packages (opt in with `FILENS_INCLUDE_BIM=1` at build time or pass `revitWasm` / `ifcAssets` at runtime, matching `occt-import-js`), all 9 Rust WASM modules are post-processed with native `wasm-opt -Oz --strip-debug --strip-producers`, and `filens-preview` explicitly excludes `dist/mobile`. Mobile source SDK 0.1.10 PAQ8L `< 3 MiB` ZIP archives require Rust 1.93.0 `rust-src` (`-Z build-std` + `wasm-opt -Oz`) and are packaged on macOS/CI runners via `npm run build:wasm:mobile && npm run package:sdk:mobile`.
 
 ## Key Performance Improvements
 

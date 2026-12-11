@@ -4,10 +4,10 @@
   "name": "filens-preview",
   "version": "0.3.9",
   "file": "filens-preview-0.3.9.tgz",
-  "bytes": 20444863,
-  "unpackedBytes": 60607028,
-  "sha256": "08ceeae8f4ee3e6cfddaefaca734af10386aed6bca058e83c915ec446656e259",
-  "integrity": "sha512-zMkuDBAbnprzt3xYhboeDPLSMOYDoHd3KV9Ex5edCBRUjZ9KqzErzru9ZgS7zop0xFngROlDs5qJSl4xEoYbKA==",
+  "bytes": 13131928,
+  "unpackedBytes": 34043298,
+  "sha256": "bb0b79f78923f79f65f7b599a484951d210cc5a7e3624140ffd29cffbbd738d1",
+  "integrity": "sha512-LDyyxHjQ/+vTUPNbeMRFGevYOGkFjJNk5ZW/68D17Gl+9hdpkr+NIKLBRs8o+h2pktmypbNs7NjTU8bZY1dDZg==",
   "files": [
     {
       "path": "LICENSE",
@@ -23,7 +23,7 @@
     },
     {
       "path": "dist/all-in-one/asset-packing.json",
-      "bytes": 33031
+      "bytes": 33328
     },
     {
       "path": "dist/all-in-one/assets/archive-worker-uiv_8EYe.js",
@@ -38,28 +38,12 @@
       "bytes": 189825
     },
     {
-      "path": "dist/all-in-one/assets/ifc-worker-DSi9Vd_C.js",
-      "bytes": 3716020
-    },
-    {
       "path": "dist/all-in-one/cad/converter-dgn.wasm",
-      "bytes": 577660
-    },
-    {
-      "path": "dist/all-in-one/cad/converter-revit.wasm",
-      "bytes": 7258829
+      "bytes": 521612
     },
     {
       "path": "dist/all-in-one/filens.js",
-      "bytes": 6663475
-    },
-    {
-      "path": "dist/all-in-one/ifc/NOTICE.txt",
-      "bytes": 16952
-    },
-    {
-      "path": "dist/all-in-one/ifc/web-ifc.wasm",
-      "bytes": 1721836
+      "bytes": 6638365
     },
     {
       "path": "dist/all-in-one/index.html",
@@ -775,7 +759,7 @@
     },
     {
       "path": "dist/all-in-one/THIRD-PARTY-NOTICES.txt",
-      "bytes": 1058400
+      "bytes": 1024693
     },
     {
       "path": "dist/all-in-one/xlsx/pcre2.wasm",
@@ -802,43 +786,35 @@
       "bytes": 189825
     },
     {
-      "path": "dist/split/assets/ifc-worker-DSi9Vd_C.js",
-      "bytes": 3716020
-    },
-    {
       "path": "dist/split/assets/iwork-worker-C76Jto9R.js",
       "bytes": 546296
     },
     {
       "path": "dist/split/cad/converter-dgn.wasm",
-      "bytes": 577660
+      "bytes": 521612
     },
     {
-      "path": "dist/split/cad/converter-revit.wasm",
-      "bytes": 7258829
-    },
-    {
-      "path": "dist/split/chunks/archive-driver-DBgChwkl.js",
+      "path": "dist/split/chunks/archive-driver-BbCG1oUA.js",
       "bytes": 35818
     },
     {
-      "path": "dist/split/chunks/browser-video-session-BSQ0An5I.js",
+      "path": "dist/split/chunks/browser-video-session-DX6EOLD7.js",
       "bytes": 36225
     },
     {
-      "path": "dist/split/chunks/cad-driver-BqYeXw_o.js",
+      "path": "dist/split/chunks/cad-driver-DDgOxjf6.js",
       "bytes": 96910
     },
     {
-      "path": "dist/split/chunks/cad-runtime-ByxaRjoY.js",
+      "path": "dist/split/chunks/cad-runtime-xkB56Vif.js",
       "bytes": 1414
     },
     {
-      "path": "dist/split/chunks/client-bvC3AtoN.js",
+      "path": "dist/split/chunks/client-DocyDU0m.js",
       "bytes": 2651
     },
     {
-      "path": "dist/split/chunks/codec-preview-driver-Cl3ayFJ2.js",
+      "path": "dist/split/chunks/codec-preview-driver-DIWMTXLX.js",
       "bytes": 5946
     },
     {
@@ -846,11 +822,11 @@
       "bytes": 12855
     },
     {
-      "path": "dist/split/chunks/diagram-driver-_6LvryVg.js",
+      "path": "dist/split/chunks/diagram-driver-C4luy0pa.js",
       "bytes": 21833
     },
     {
-      "path": "dist/split/chunks/docx-driver-CU-gGDW1.js",
+      "path": "dist/split/chunks/docx-driver-53_q2-aD.js",
       "bytes": 65261
     },
     {
@@ -862,7 +838,7 @@
       "bytes": 286184
     },
     {
-      "path": "dist/split/chunks/ebook-driver-ByU4sCA5.js",
+      "path": "dist/split/chunks/ebook-driver-N90_HqFD.js",
       "bytes": 29762
     },
     {
@@ -874,7 +850,7 @@
       "bytes": 1355
     },
     {
-      "path": "dist/split/chunks/engine-snapshot-B4OYraTK.js",
+      "path": "dist/split/chunks/engine-snapshot-C04tqk0s.js",
       "bytes": 15372
     },
     {
@@ -894,19 +870,19 @@
       "bytes": 12829
     },
     {
-      "path": "dist/split/chunks/ifc-client-B4EaG1C6.js",
-      "bytes": 3455
+      "path": "dist/split/chunks/ifc-client-qMcnKvIb.js",
+      "bytes": 108
     },
     {
-      "path": "dist/split/chunks/index-CKEJa7Zz.js",
-      "bytes": 425672
+      "path": "dist/split/chunks/index-B5ROx82q.js",
+      "bytes": 425014
     },
     {
-      "path": "dist/split/chunks/iwork-driver-cWF-QHi_.js",
+      "path": "dist/split/chunks/iwork-driver-C3-GgE3x.js",
       "bytes": 50090
     },
     {
-      "path": "dist/split/chunks/media-runtime-B92vSTx4.js",
+      "path": "dist/split/chunks/media-runtime-CFS1BLYk.js",
       "bytes": 111222
     },
     {
@@ -914,7 +890,7 @@
       "bytes": 79
     },
     {
-      "path": "dist/split/chunks/mindmap-driver-Cd-ipqFE.js",
+      "path": "dist/split/chunks/mindmap-driver-CVytEDSU.js",
       "bytes": 15680
     },
     {
@@ -958,15 +934,15 @@
       "bytes": 183189
     },
     {
-      "path": "dist/split/chunks/model3d-driver-DOFfM-PN.js",
-      "bytes": 106772
+      "path": "dist/split/chunks/model3d-driver-CZaTkbk7.js",
+      "bytes": 106580
     },
     {
       "path": "dist/split/chunks/mp4box.all-Bw_Tlr0T-D0URDfA1.js",
       "bytes": 182354
     },
     {
-      "path": "dist/split/chunks/native-drivers-C1B0IzNp.js",
+      "path": "dist/split/chunks/native-drivers-DYe1Ca1c.js",
       "bytes": 68808
     },
     {
@@ -974,7 +950,7 @@
       "bytes": 32513
     },
     {
-      "path": "dist/split/chunks/panorama-driver-CwMDx-2y.js",
+      "path": "dist/split/chunks/panorama-driver-DYMke246.js",
       "bytes": 187854
     },
     {
@@ -982,15 +958,15 @@
       "bytes": 421218
     },
     {
-      "path": "dist/split/chunks/pdf-driver-AvVxsUW3.js",
+      "path": "dist/split/chunks/pdf-driver-VV3KdKpP.js",
       "bytes": 92337
     },
     {
-      "path": "dist/split/chunks/pptx-driver-TLc2CMmZ.js",
+      "path": "dist/split/chunks/pptx-driver-BFKdGksf.js",
       "bytes": 260577
     },
     {
-      "path": "dist/split/chunks/rust-step-importer-eqQTGyOV.js",
+      "path": "dist/split/chunks/rust-step-importer-TFhh-anA.js",
       "bytes": 2775
     },
     {
@@ -1002,11 +978,11 @@
       "bytes": 928
     },
     {
-      "path": "dist/split/chunks/table-7EpCZw8V.js",
+      "path": "dist/split/chunks/table-lw8vms2K.js",
       "bytes": 577932
     },
     {
-      "path": "dist/split/chunks/text-source-BS8XuSaf.js",
+      "path": "dist/split/chunks/text-source-CEz3QPIY.js",
       "bytes": 5539
     },
     {
@@ -1026,7 +1002,7 @@
       "bytes": 69132
     },
     {
-      "path": "dist/split/chunks/xlsx-driver-Bw_5hBaD.js",
+      "path": "dist/split/chunks/xlsx-driver-2pR_-WXY.js",
       "bytes": 160175
     },
     {
@@ -1043,27 +1019,27 @@
     },
     {
       "path": "dist/split/converter-cad.wasm",
-      "bytes": 871399
+      "bytes": 781633
     },
     {
       "path": "dist/split/converter-core.wasm",
-      "bytes": 1266898
+      "bytes": 1104845
     },
     {
       "path": "dist/split/converter-image.wasm",
-      "bytes": 1630220
+      "bytes": 1482499
     },
     {
       "path": "dist/split/converter-office.wasm",
-      "bytes": 594534
+      "bytes": 510206
     },
     {
       "path": "dist/split/converter-postscript.wasm",
-      "bytes": 2650180
+      "bytes": 2481824
     },
     {
       "path": "dist/split/converter-raster.wasm",
-      "bytes": 2029270
+      "bytes": 1753506
     },
     {
       "path": "dist/split/filens-step.wasm",
@@ -1072,14 +1048,6 @@
     {
       "path": "dist/split/filens.js",
       "bytes": 95481
-    },
-    {
-      "path": "dist/split/ifc/NOTICE.txt",
-      "bytes": 16952
-    },
-    {
-      "path": "dist/split/ifc/web-ifc.wasm",
-      "bytes": 1721836
     },
     {
       "path": "dist/split/index.html",
@@ -1807,7 +1775,7 @@
     },
     {
       "path": "dist/split/THIRD-PARTY-NOTICES.txt",
-      "bytes": 1048209
+      "bytes": 1014502
     },
     {
       "path": "dist/split/xlsx/pcre2.wasm",
@@ -1815,7 +1783,7 @@
     },
     {
       "path": "package.json",
-      "bytes": 1350
+      "bytes": 1402
     }
   ],
   "privacyChecked": true

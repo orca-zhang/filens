@@ -159,7 +159,7 @@ function embeddedAssets() {
         'packages/converter-client/vendor/libheif/COPYING.libde265'];
       const texts = await Promise.all(notices.map(file => readFile(path.join(root, file), 'utf8')));
       texts.push(await readPdfAssetNotices(!mobile));
-      if (!mobile) texts.push(await readIfcEngineNotices());
+      if (!mobile && process.env.FILENS_INCLUDE_BIM === '1') texts.push(await readIfcEngineNotices());
       if (single) {
         const decoderNotices = ['THIRD_PARTY_NOTICES.md', 'LZMA-SDK.txt'];
         texts.push('Packed asset decoders: LZMA and PPMd7 from 7-Zip 26.05\n\n' + (await Promise.all(
@@ -265,14 +265,14 @@ export default defineConfig({
       }
     }
   }] : [])], rollupOptions: { output: { inlineDynamicImports: true } } },
-  plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile), cadEngineAssets(!mobile), motionPhotoAsset(),
+  plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile && process.env.FILENS_INCLUDE_BIM === '1'), cadEngineAssets(mobile ? false : { dgn: true, revit: process.env.FILENS_INCLUDE_BIM === '1' }), motionPhotoAsset(),
     sharedCompression({ readOnlyContainers: single || mobile }), docxPreviewZip(), xmlParserOnly(), ssfLastDay(), xlsxRegexAsset(),
     pdfDocumentPages({ browserOnly: single || mobile }), pdfAssets({ includeFontAssets: !mobile }), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
     ...(single || mobile ? [packedLocaleDictionaries(), previewWebGlRenderer()] : []),
     ...(single ? [deferredPreviewWorkers(), packedPreviewAssets(packedLocales)] : [])],
   resolve: { alias, preserveSymlinks: true },
   // The standalone mount and bundled components use Vue's Composition API.
-  define: { 'process.env.NODE_ENV': '"production"', __VUE_OPTIONS_API__: 'false', __FILENS_IFC_ENABLED__: JSON.stringify(!mobile),
+  define: { 'process.env.NODE_ENV': '"production"', __VUE_OPTIONS_API__: 'false', __FILENS_IFC_ENABLED__: JSON.stringify(!mobile && process.env.FILENS_INCLUDE_BIM === '1'),
     __FILENS_CAD_ENGINES_ENABLED__: JSON.stringify(!mobile), __FILENS_BROWSER_MEDIA_ENABLED__: JSON.stringify(!mobile) },
   build: {
     outDir: `dist/${mobile ? 'mobile' : single ? 'all-in-one' : 'split'}`,

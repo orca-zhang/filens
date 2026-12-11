@@ -2,7 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
-export function cadEngineAssets(enabled = true): Plugin {
+export function cadEngineAssets(enabled: boolean | { dgn?: boolean; revit?: boolean } = true): Plugin {
+  const dgnEnabled = typeof enabled === 'boolean' ? enabled : Boolean(enabled.dgn);
+  const revitEnabled = typeof enabled === 'boolean' ? enabled : Boolean(enabled.revit);
+  const anyEnabled = dgnEnabled || revitEnabled;
   const virtualId = /^virtual:filens-(dgn|revit)-wasm$/;
   let build: boolean;
   let base: string;
@@ -16,7 +19,8 @@ export function cadEngineAssets(enabled = true): Plugin {
     async load(id) {
       const engine = id.startsWith('\0') ? virtualId.exec(id.slice(1))?.[1] : undefined;
       if (engine) {
-        if (!enabled) return 'export default undefined;';
+        const engineEnabled = engine === 'dgn' ? dgnEnabled : revitEnabled;
+        if (!engineEnabled) return 'export default undefined;';
         const fileName = `converter-${engine}.wasm`;
         const file = fileURLToPath(new URL(`../wasm/converter-core/dist/${fileName}`, import.meta.url));
         if (!build) return `export default ${JSON.stringify(`${base}@fs/${file}`)};`;
@@ -34,7 +38,7 @@ export function cadEngineAssets(enabled = true): Plugin {
           return import.meta.ROLLUP_FILE_URL_${asset};
         };`;
       }
-      if (!enabled && id.replace(/\\/g, '/').endsWith('/converter-client/src/cad-runtime.ts')) {
+      if (!anyEnabled && id.replace(/\\/g, '/').endsWith('/converter-client/src/cad-runtime.ts')) {
         return 'export function runCadWorker() { throw new Error("The CAD worker is unavailable in this build."); }';
       }
     }

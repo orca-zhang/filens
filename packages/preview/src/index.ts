@@ -2,7 +2,7 @@ import { createApp, h, shallowReactive, shallowRef } from 'vue';
 import type { BrowserMediaOptions } from '@filens/media';
 import { Preview } from '@filens/vue';
 import type { ConverterClient, PreviewOptions, PreviewSource, SourceDescriptor } from '@filens/core';
-import { createWasmConverterClient } from '@filens/converter-client';
+import { createWasmConverterClient, type WasmModuleSource } from '@filens/converter-client';
 import { createWasmPanoramaProcessor, type PanoramaProcessor } from '@filens/panorama';
 import coreWasm from '../../../wasm/converter-core/dist/converter-core.wasm?url';
 import imageWasm from '../../../wasm/converter-image/dist/converter-image.wasm?url';
@@ -29,6 +29,8 @@ export interface BrowserPreviewOptions extends PreviewOptions {
   /** English source phrases mapped to host translations. */
   messages?: Readonly<Record<string, string>>;
   converter?: ConverterClient;
+  /** Optional external Revit WASM module when BIM engines are not bundled. */
+  revitWasm?: WasmModuleSource;
   mediaConverter?: ConverterClient;
   browserMedia?: boolean | BrowserMediaOptions;
   panoramaProcessor?: PanoramaProcessor;
@@ -41,7 +43,7 @@ export function createPreview(element: Element | string, options: BrowserPreview
   const props = shallowReactive({
     ...options,
     motionPhoto: options.motionPhoto ?? motionPhoto,
-    converter: options.converter ?? createWasmConverterClient({ wasm: coreWasm, imageWasm, officeWasm, postscriptWasm, graphicsWasm, cadWasm, dgnWasm, revitWasm }),
+    converter: options.converter ?? createWasmConverterClient({ wasm: coreWasm, imageWasm, officeWasm, postscriptWasm, graphicsWasm, cadWasm, dgnWasm, revitWasm: options.revitWasm ?? revitWasm }),
     panoramaProcessor: options.panoramaProcessor ?? createWasmPanoramaProcessor({ wasm: coreWasm, imageWasm })
   });
   const preview = shallowRef<InstanceType<typeof Preview>>();

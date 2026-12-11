@@ -23,13 +23,15 @@ for (const mode of ['split', 'all-in-one']) {
   if (archiveAssets.length !== 2) throw new Error('Archive WASM and worker must remain separate runtime assets in every build.');
   const fabricationAssets = runtime.filter(file => /^assets\/fabrication-worker-[^/]+\.js$/.test(file.file));
   if (fabricationAssets.length !== 1) throw new Error('The fabrication worker must remain an on-demand asset.');
+  const includeBim = process.env.FILENS_INCLUDE_BIM === '1';
   const ifcAssets = runtime.filter(file => file.file === 'ifc/web-ifc.wasm' || /^assets\/ifc-worker-[^/]+\.js$/.test(file.file));
-  if (ifcAssets.length !== 2) throw new Error('The IFC WASM and worker must remain on demand in both builds.');
+  if (includeBim && ifcAssets.length !== 2) throw new Error('The IFC WASM and worker must remain on demand in BIM builds.');
+  if (!includeBim && ifcAssets.length !== 0) throw new Error('Default preview excludes optional IFC BIM assets.');
   const cadWorker = runtime.filter(file => /^assets\/cad-worker-[^/]+\.js$/.test(file.file));
   const dgnAssets = runtime.filter(file => file.file === 'cad/converter-dgn.wasm');
   const revitAssets = runtime.filter(file => file.file === 'cad/converter-revit.wasm');
-  if (cadWorker.length !== 1 || dgnAssets.length !== 1 || revitAssets.length !== 1) {
-    throw new Error('The CAD worker and DGN/Revit WASM must remain on demand in both builds.');
+  if (cadWorker.length !== 1 || dgnAssets.length !== 1 || (includeBim ? revitAssets.length !== 1 : revitAssets.length !== 0)) {
+    throw new Error('The CAD worker and DGN WASM must remain on demand; Revit WASM is optional (FILENS_INCLUDE_BIM=1).');
   }
   const regexAssets = runtime.filter(file => file.file === 'xlsx/pcre2.wasm');
   if (regexAssets.length !== 1) throw new Error('XLSX regex WASM must remain an on-demand asset.');
