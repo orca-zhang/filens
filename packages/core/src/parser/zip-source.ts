@@ -1,12 +1,21 @@
 import { openRangedZipArchive, ZIP_TAIL_LENGTH, type ZipArchiveOptions, type ZipEntry } from './zip-reader';
 
+// Remote HTTP Range ZIP reads incur 2 round-trips per entry (local header + payload).
+// Composite Office packages (PPTX/DOCX/XLSX) read dozens of small XML/rels parts on open,
+// so under 16 MiB a single GET is an order of magnitude faster and avoids CDN 206/200 mismatches.
+export const OOXML_REMOTE_RANGE_MIN_BYTES = 16 * 1024 * 1024;
+
+export interface ZipSourceOptions extends ZipArchiveOptions {
+  minRemoteRangeBytes?: number;
+}
+
 export interface ZipBlobSource {
   readonly size: number;
   arrayBuffer(): Promise<ArrayBuffer>;
   slice(start: number, end: number): Pick<Blob, 'arrayBuffer'>;
 }
 
-export async function openZipSource(source: string | ZipBlobSource, options: ZipArchiveOptions, bufferedFirstByte?: number): Promise<Uint8Array | Map<string, ZipEntry>> {
+export async function openZipSource(source: string | ZipBlobSource, options: ZipSourceOptions, bufferedFirstByte?: number): Promise<Uint8Array | Map<string, ZipEntry>> {
   const { signal, sensitive } = options;
   signal?.throwIfAborted();
   if (typeof source !== 'string') {
@@ -45,7 +54,9 @@ export async function openZipSource(source: string | ZipBlobSource, options: Zip
     if (probe?.status === 200) return responseBytes(probe, options);
     if (probe) {
       const range = contentRange(probe);
-      let useRanges = probe.status === 206 && range?.first === 0 && range.last === 0 && (!blobUrl || range.length > ZIP_TAIL_LENGTH);
+      const minRemoteBytes = options.minRemoteRangeBytes ?? 0;
+      let useRanges = probe.status === 206 && range?.first === 0 && range.last === 0
+        && (blobUrl ? range.length > ZIP_TAIL_LENGTH : range.length >= minRemoteBytes);
       if (useRanges && bufferedFirstByte !== undefined) {
         const prefix = await readRangeBody(probe, 1, signal, sensitive).catch(() => undefined);
         useRanges = prefix !== undefined && prefix[0] !== bufferedFirstByte;

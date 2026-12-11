@@ -2,7 +2,7 @@ import { DEFAULT_FORMAT_ROUTES, inferExtensionFromName, type FormatDefinition } 
 import { createLazyCorePreviewDrivers } from './lazy-driver';
 import { createPreviewRegistry, type PreviewRegistry } from './registry';
 import { loadSourceBytes } from '../parser/load-source';
-import { openZipSource } from '../parser/zip-source';
+import { OOXML_REMOTE_RANGE_MIN_BYTES, openZipSource } from '../parser/zip-source';
 import { PreviewPasswordError, previewPasswordErrorCode } from './password';
 import { createPreviewContainerContext } from './containers';
 import { createAttachmentPreviewSession } from './attachment-session';
@@ -371,7 +371,7 @@ export class Previewer implements PreviewerInstance {
       const ranged = typeof source === 'string' || source instanceof Blob;
       // Encrypted OOXML uses a compound-file envelope. Keep it on the shared converter path.
       const packageSource = ranged
-        ? await openZipSource(source, { signal, sensitive }, compoundFileSignature[0])
+        ? await openZipSource(source, { signal, sensitive, minRemoteRangeBytes: OOXML_REMOTE_RANGE_MIN_BYTES }, compoundFileSignature[0])
         : await loadSourceBytes(source, { signal, sensitive });
       if (!(packageSource instanceof Map) && sensitive && (ranged || ArrayBuffer.isView(source))) {
         releaseInput = () => { packageSource.fill(0); };
