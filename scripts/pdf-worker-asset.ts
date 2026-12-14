@@ -812,7 +812,10 @@ function patchHttpRangeResponses(source: string): string {
   source = replace(source, '      this._filename = extractFilenameFromHeader(responseHeaders);',
     `      this._filename = extractFilenameFromHeader(responseHeaders);
       if (allowRangeRequests) {
-        stream._rangeValidators = ["ETag", "Last-Modified"].map(name => [name, responseHeaders.get(name)]);
+        const etag = responseHeaders.get("ETag");
+        const lastModified = responseHeaders.get("Last-Modified");
+        // RFC 9110: prefer ETag as the primary revision validator; only fall back to Last-Modified when ETag is absent.
+        stream._rangeValidators = etag ? [["ETag", etag]] : lastModified ? [["Last-Modified", lastModified]] : [];
       }`);
   const start = source.indexOf('class PDFFetchStreamRangeReader extends'), end = source.indexOf(';// ./src/display/network.js', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its HTTP range reader.');
@@ -835,7 +838,13 @@ function patchHttpRangeResponses(source: string): string {
           encoding && encoding.toLowerCase() !== "identity") {
         throw new Error("Invalid PDF byte range response.");
       }
-      if (stream._rangeValidators?.some(([name, value]) => value && response.headers.get(name) !== value)) {
+      const normalizeEtag = value => value ? value.trim().replace(/^W\//i, "") : value;
+      if (stream._rangeValidators?.some(([name, value]) => {
+        if (!value) return false;
+        const current = response.headers.get(name);
+        if (current === null) return false;
+        return name === "ETag" ? normalizeEtag(current) !== normalizeEtag(value) : current !== value;
+      })) {
         throw new Error("PDF byte range belongs to a different document revision.");
       }`);
   reader = replace(reader, '    }).catch(this._readCapability.reject);', `    }).catch(reason => {
