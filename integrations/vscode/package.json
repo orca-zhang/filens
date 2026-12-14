@@ -2,7 +2,7 @@
   "name": "filens-vscode",
   "displayName": "FiLens",
   "description": "Local previews for Office, PDF, iWork, ebooks, archives, CAD and more.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "orca-zhang",
   "license": "MIT",
   "engines": {

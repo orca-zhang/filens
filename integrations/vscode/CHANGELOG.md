@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — 2026-12-14
+
+- Updated bundled FiLens runtime to **preview 0.3.11** (`v0.6.9`).
+- **PDF HTTP Range Fix**: Prefer `ETag` (RFC 9110, weak-ETag normalized) over `Last-Modified` for HTTP `206` byte-range revision validation, preventing false revision mismatches on edge CDNs.
+- **Smoother PPTX Scrolling**: Removed `scroll-snap-type` / `scroll-snap-align` pull-back on slide viewports and thumbnail sidebars for smooth native wheel/trackpad scrolling.
+
 ## 0.1.4 — 2026-12-11
 
 - Updated bundled FiLens runtime to **preview 0.3.10** (`v0.6.9`, **472** preview formats).

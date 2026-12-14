@@ -1,6 +1,6 @@
 # v0.6.9 — Roadmap 100%, Faster CLI & CAD, Linked Revit, Native WPS/DPS Decryption, and Physical iOS/Android Verification
 
-CLI **0.5.9** · preview **0.3.10** · iOS/Android source SDKs **0.1.10** · DSH plugin and File workspace **0.1.16** · VS Code extension **0.1.4** · `@filens/core` **0.1.6** · **472** browser preview formats.
+CLI **0.5.9** · preview **0.3.11** · iOS/Android source SDKs **0.1.10** · DSH plugin and File workspace **0.1.17** · VS Code extension **0.1.5** · `@filens/core` **0.1.6** · **472** browser preview formats.
 
 Release date: **2026-12-11** (compared with **v0.6.8**, 2026-11-24).
 
@@ -20,22 +20,22 @@ This release completes **100% of `docs/roadmap.md`** (0 unchecked items remainin
 | [filens-0.5.9-linux-arm64-full.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-linux-arm64-full.tar.gz) | 25.81 MiB |
 | [filens-0.5.9-windows-x64-lite.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-lite.zip) | 7.31 MiB |
 | [filens-0.5.9-windows-x64-full.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-full.zip) | 28.55 MiB |
-| [dsh-filens-0.1.16.tgz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/dsh-filens-0.1.16.tgz) | 7.85 MiB |
-| [filens-vscode-0.1.4.vsix](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-vscode-0.1.4.vsix) | 7.95 MiB |
-| [filens-preview-0.3.10-split.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-split.zip) | 7.83 MiB |
-| [filens-preview-0.3.10-all-in-one.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-all-in-one.zip) | 5.17 MiB |
-| [filens-preview-0.3.10-all-in-one-precompressed.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-all-in-one-precompressed.zip) | 5.72 MiB |
+| [dsh-filens-0.1.17.tgz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/dsh-filens-0.1.17.tgz) | 7.85 MiB |
+| [filens-vscode-0.1.5.vsix](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-vscode-0.1.5.vsix) | 7.95 MiB |
+| [filens-preview-0.3.11-split.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.11-split.zip) | 7.83 MiB |
+| [filens-preview-0.3.11-all-in-one.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.11-all-in-one.zip) | 5.17 MiB |
+| [filens-preview-0.3.11-all-in-one-precompressed.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.11-all-in-one-precompressed.zip) | 5.72 MiB |
 | [filens-ios-sdk-0.1.10.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-ios-sdk-0.1.10.zip) | 2.98 MiB |
 | [filens-android-sdk-0.1.10.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-android-sdk-0.1.10.zip) | 2.98 MiB |
 
-**15 package downloads + checksums ([SHA256SUMS](https://github.com/orca-zhang/filens/releases/download/v0.6.9/SHA256SUMS)).** npm tarballs: `dsh-filens@0.1.16` (**7.85 MiB**), `filens-preview@0.3.10` (**12.59 MiB**), `filens-preview-split@0.3.10` (**7.74 MiB**), `all-in-one` `filens.js.gz` (**2.95 MiB**) / `filens.js.br` (**2.76 MiB**). Heavy BIM engines (`cad/converter-revit.wasm`, `ifc/web-ifc.wasm`) are opt-in (`FILENS_INCLUDE_BIM=1` or runtime `revitWasm` / `ifcAssets`).
+**15 package downloads + checksums ([SHA256SUMS](https://github.com/orca-zhang/filens/releases/download/v0.6.9/SHA256SUMS)).** npm tarballs: `dsh-filens@0.1.17` (**7.85 MiB**), `filens-preview@0.3.11` (**12.59 MiB**), `filens-preview-split@0.3.11` (**7.73 MiB**), `all-in-one` `filens.js.gz` (**2.95 MiB**) / `filens.js.br` (**2.76 MiB**). Heavy BIM engines (`cad/converter-revit.wasm`, `ifc/web-ifc.wasm`) are opt-in (`FILENS_INCLUDE_BIM=1` or runtime `revitWasm` / `ifcAssets`).
 
 ### DSH 0.1.14 Real-Machine Verification & Cold-Start Optimizations (Apple M4 Pro macOS, 9-round paired)
 - **PPTX (`Field Notes.pptx`)**: **165 ms first / 81 ms warm** (paired against `dsh-filens@0.1.12` **162 / 81 ms** on the same DSH Desktop build — full parity; **7.89×** faster than DSH built-in Office preview).
 - **DOCX (`Aurora Guide.docx`)**: **112 ms first / 95 ms warm** (paired against `dsh-filens@0.1.12` **112 / 85 ms** — identical first-open latency; **11.82×** faster than DSH built-in).
 - **PDF (`Cosmic Atlas.pdf`, 5-round)**: **273 ms first / 138 ms warm**; fixed DSH `dsh-app:` PDF worker fallback scroll freeze via cached Blob Module Worker + deferred initial text/link layers until first paint.
 - **Cold-start chunk trimming**: Packed all 28 locale dictionaries in `split`/`embedded` builds (`index` -78 kB), lazy-loaded PPTX OOXML `preset-geometry` (`dom` 275.8 → **140.3 kB**, -135.5 kB), animations, comments, transitions, `chart-ex-render`, and `ssf`, and parallelized per-slide part loading.
-- **DOCX, Hosted PPTX & Archive Fixes**: Fixed DOCX page numbers not auto-incrementing (`<w:fldSimple>` + complex `PAGE`/`NUMPAGES` fields); switched remote HTTP OOXML URLs `< 16 MiB` from serial `206` Range requests to a single `GET`; removed redundant visible `Root` text beside the archive home icon.
+- **DOCX, Hosted PPTX, PDF Range & Archive Fixes**: Fixed DOCX page numbers not auto-incrementing (`<w:fldSimple>` + complex `PAGE`/`NUMPAGES` fields); switched remote HTTP OOXML URLs `< 16 MiB` from serial `206` Range requests to a single `GET`; aligned PDF HTTP `206` byte-range revision validation with RFC 9110 (preferring `ETag` over `Last-Modified` to avoid false edge-CDN revision mismatches); removed `scroll-snap` pull-back on PPTX viewports/thumbnails for smooth native scrolling; removed redundant visible `Root` text beside the archive home icon.
 
 ## Key Performance Improvements
 
@@ -88,10 +88,10 @@ Measured on Windows x64 (`filens.exe` 4.69 MiB, median of 3 runs):
 npm install -g filens-cli@0.5.9
 # Or Lite: npm install -g filens-cli-lite@0.5.9
 
-dsh plugin --profile desktop add dsh-filens@0.1.16
+dsh plugin --profile desktop add dsh-filens@0.1.17
 
-npm install filens-preview@0.3.10
-# Split runtime only: npm install filens-preview-split@0.3.10
+npm install filens-preview@0.3.11
+# Split runtime only: npm install filens-preview-split@0.3.11
 ```
 
 For mainland China, add `--registry=https://registry.npmmirror.com` once published. See the [English README](../README.md), [中文 README](../README.zh-CN.md), [preview integration](../packages/preview/README.md) and [DSH setup](../integrations/deepseek-harness/README.md).
