@@ -42,19 +42,13 @@
   padding: 12px;
   scroll-behavior: smooth;
   scroll-padding: 12px;
-  scroll-snap-type: y proximity;
 }
 
 @media (max-width: 640px), (pointer: coarse) {
   .pptxv-scroll-area {
     padding: 6px;
     scroll-padding: 6px;
-    scroll-snap-type: none;
   }
-}
-
-.pptxv-scroll-area--comment-location {
-  scroll-snap-type: none;
 }
 
 .pptxv-viewer--slide-panels {
@@ -282,7 +276,6 @@
   position: relative;
   contain: layout style;
   margin: 0 auto 18px;
-  scroll-snap-align: start;
 }
 
 .pptxv-slide-stage {

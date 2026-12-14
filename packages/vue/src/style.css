@@ -110,7 +110,6 @@
   overflow: auto;
   scrollbar-gutter: stable;
   scroll-behavior: smooth;
-  scroll-snap-type: y proximity;
   border-right: 1px solid var(--pptxv-border);
   background: #f6f8fb;
 }
@@ -883,7 +882,6 @@
   border-radius: 0;
   background: #ffffff;
   cursor: pointer;
-  scroll-snap-align: start;
   content-visibility: auto;
   contain-intrinsic-size: 0 220px;
   transition:
@@ -1008,7 +1006,6 @@
     gap: 12px;
     overflow: auto;
     scrollbar-gutter: stable both-edges;
-    scroll-snap-type: x proximity;
     border-right: 0;
     border-bottom: 1px solid var(--pptxv-border);
   }

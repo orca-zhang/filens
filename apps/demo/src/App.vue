@@ -3539,7 +3539,7 @@ const compatibilitySnippet = `<PptxPreview :src="'/samples/sample-deck.pptx'" fi
             :drivers="demoDrivers"
             :panorama-processor="panoramaProcessor"
             :motion-photo="motionPhoto"
-            :font-loading="true"
+            :font-loading="false"
             :font-resolver="fontResolver"
             :resource-resolver="uploadResourceResolver"
             :fit="previewFit"
