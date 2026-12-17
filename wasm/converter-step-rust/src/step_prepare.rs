@@ -16,10 +16,13 @@ pub fn prepare(
 ) -> Result<(Table, serde_json::Value), String> {
     let mut exchange =
         ruststep::parser::parse(source).map_err(|e| format!("STEP parse failed: {e}"))?;
-    let unit_scale = if reviewed {
-        crate::step_units::millimetres_per_unit(&exchange)?
+    let (unit_scale, angle_scale) = if reviewed {
+        (
+            crate::step_units::millimetres_per_unit(&exchange)?,
+            crate::step_units::radians_per_unit(&exchange)?,
+        )
     } else {
-        1.0
+        (1.0, 1.0)
     };
     let repaired_curves = analytic_recoveries(
         &exchange
@@ -137,6 +140,13 @@ pub fn prepare(
             !annotation && !wire
         });
     }
+    let mut converted_cone_angles = 0;
+    if reviewed && (angle_scale - 1.0).abs() > 1e-12 {
+        for cone in table.conical_surface.values_mut() {
+            cone.semi_angle *= angle_scale;
+            converted_cone_angles += 1;
+        }
+    }
     let linked_shapes = if reviewed {
         link_shape_representations(&mut table)
     } else {
@@ -144,7 +154,7 @@ pub fn prepare(
     };
     Ok((
         table,
-        serde_json::json!({"normalizedDirections": normalized_directions, "defaultReferenceAxes": default_reference_axes, "ignoredAnnotations": ignored_annotations, "preferred3dCurves": preferred_3d, "recoveredAnalyticCurves": repaired_curves.len(), "millimetresPerUnit": unit_scale, "omittedDescriptions": omitted_descriptions, "ignoredWireGeometry": ignored_wire_geometry, "linkedShapes": linked_shapes}),
+        serde_json::json!({"normalizedDirections": normalized_directions, "defaultReferenceAxes": default_reference_axes, "ignoredAnnotations": ignored_annotations, "preferred3dCurves": preferred_3d, "recoveredAnalyticCurves": repaired_curves.len(), "millimetresPerUnit": unit_scale, "radiansPerAngleUnit": angle_scale, "convertedConeAngles": converted_cone_angles, "omittedDescriptions": omitted_descriptions, "ignoredWireGeometry": ignored_wire_geometry, "linkedShapes": linked_shapes}),
     ))
 }
 

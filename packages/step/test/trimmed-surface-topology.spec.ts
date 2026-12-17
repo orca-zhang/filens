@@ -214,4 +214,80 @@ describe('STEP trimmed-surface and topology regression fixtures', () => {
       name: 'StepReadError'
     });
   });
+
+  it('converts CONICAL_SURFACE semi_angle using DEGREE PLANE_ANGLE_UNIT', async () => {
+    const r0 = 10;
+    const h = 10;
+    const r1 = r0 + h * Math.tan(Math.PI / 6); // 30 degrees
+    const coneStep = buildStepFile([
+      "#10=APPLICATION_CONTEXT('automotive design');",
+      "#11=APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#10);",
+      "#12=PRODUCT_CONTEXT('',#10,'mechanical');",
+      "#13=PRODUCT('DEGREE_CONE','Degree Cone','',(#12));",
+      "#14=PRODUCT_DEFINITION_FORMATION('','',#13);",
+      "#15=PRODUCT_DEFINITION('design','',#14,#16);",
+      "#16=PRODUCT_DEFINITION_CONTEXT('part definition',#10,'design');",
+      "#17=PRODUCT_DEFINITION_SHAPE('','',#15);",
+      "#20=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));",
+      "#21=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));",
+      "#22=PLANE_ANGLE_MEASURE_WITH_UNIT(PLANE_ANGLE_MEASURE(1.7453292519943295E-2),#21);",
+      "#23=(CONVERSION_BASED_UNIT('DEGREE',#22)NAMED_UNIT(*)PLANE_ANGLE_UNIT());",
+      "#24=(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT());",
+      "#25=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#20,#23,#24))REPRESENTATION_CONTEXT('Context3D','3D Context'));",
+      "#30=CARTESIAN_POINT('',(0.,0.,0.));",
+      `#31=CARTESIAN_POINT('',(0.,0.,${h}));`,
+      "#32=DIRECTION('',(0.,0.,1.));",
+      "#33=DIRECTION('',(1.,0.,0.));",
+      "#34=DIRECTION('',(0.,0.,-1.));",
+      "#35=AXIS2_PLACEMENT_3D('',#30,#32,#33);",
+      "#36=AXIS2_PLACEMENT_3D('',#31,#32,#33);",
+      "#37=AXIS2_PLACEMENT_3D('',#30,#34,#33);",
+      `#40=CARTESIAN_POINT('',(${r0},0.,0.));`,
+      `#41=CARTESIAN_POINT('',(${r1},0.,${h}));`,
+      "#42=VERTEX_POINT('',#40);",
+      "#43=VERTEX_POINT('',#41);",
+      `#50=CIRCLE('',#35,${r0});`,
+      `#51=CIRCLE('',#36,${r1});`,
+      `#52=LINE('',#40,#53);`,
+      `#53=VECTOR('',#54,1.);`,
+      `#54=DIRECTION('',(${Math.sin(Math.PI / 6)},0.,${Math.cos(Math.PI / 6)}));`,
+      "#60=EDGE_CURVE('',#42,#42,#50,.T.);",
+      "#61=EDGE_CURVE('',#43,#43,#51,.T.);",
+      "#62=EDGE_CURVE('',#42,#43,#52,.T.);",
+      "#70=ORIENTED_EDGE('',*,*,#60,.T.);",
+      "#71=ORIENTED_EDGE('',*,*,#62,.T.);",
+      "#72=ORIENTED_EDGE('',*,*,#61,.F.);",
+      "#73=ORIENTED_EDGE('',*,*,#62,.F.);",
+      "#74=ORIENTED_EDGE('',*,*,#60,.F.);",
+      "#75=ORIENTED_EDGE('',*,*,#61,.T.);",
+      "#80=EDGE_LOOP('',(#70,#71,#72,#73));",
+      "#81=EDGE_LOOP('',(#74));",
+      "#82=EDGE_LOOP('',(#75));",
+      "#90=FACE_OUTER_BOUND('',#80,.T.);",
+      "#91=FACE_OUTER_BOUND('',#81,.T.);",
+      "#92=FACE_OUTER_BOUND('',#82,.T.);",
+      `#100=CONICAL_SURFACE('',#35,${r0},30.);`,
+      "#101=PLANE('',#37);",
+      "#102=PLANE('',#36);",
+      "#110=ADVANCED_FACE('',(#90),#100,.T.);",
+      "#111=ADVANCED_FACE('',(#91),#101,.T.);",
+      "#112=ADVANCED_FACE('',(#92),#102,.T.);",
+      "#120=CLOSED_SHELL('',(#110,#111,#112));",
+      "#121=MANIFOLD_SOLID_BREP('',#120);",
+      "#130=ADVANCED_BREP_SHAPE_REPRESENTATION('DEGREE_CONE',(#121),#25);",
+      "#131=SHAPE_DEFINITION_REPRESENTATION(#17,#130);"
+    ]);
+
+    const res = await reader.read(coneStep, { tolerance: 0.25 });
+    expect(res.triangleCount).toBeGreaterThan(20);
+    expect(res.metadata.missingFaces).toBe(0);
+    expect(res.metadata.preparation.convertedConeAngles).toBe(1);
+    const bounds = computeBounds(res.positions);
+    expect(bounds.dx).toBeGreaterThan(2 * r1 - 1);
+    expect(bounds.dx).toBeLessThan(2 * r1 + 1);
+    expect(bounds.dy).toBeGreaterThan(2 * r1 - 1);
+    expect(bounds.dy).toBeLessThan(2 * r1 + 1);
+    expect(bounds.dz).toBeGreaterThan(h - 0.5);
+    expect(bounds.dz).toBeLessThan(h + 0.5);
+  });
 });

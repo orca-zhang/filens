@@ -471,7 +471,7 @@ License: MIT OR Apache-2.0
 https://codeberg.org/xfix/array-macro
 
 
---- LICENSES/Apache-2.0.txt ---
+--- LICENSES\Apache-2.0.txt ---
 
 [license-text-6]
 Apache License
@@ -549,7 +549,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 
---- LICENSES/CC0-1.0.txt ---
+--- LICENSES\CC0-1.0.txt ---
 
 [license-text-7]
 Creative Commons Legal Code
@@ -675,7 +675,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 
 
---- LICENSES/MIT.txt ---
+--- LICENSES\MIT.txt ---
 
 [license-text-8]
 MIT License

@@ -6,18 +6,18 @@
   "upstreamPullRequest": "https://github.com/ricosjp/truck/pull/141",
   "inputs": {
     "wasm/converter-step-rust/src/main.rs": "bdb8040d1cd720943b7d82148953ce29e4591e0bacc73e5eea655de3e26130b2",
-    "wasm/converter-step-rust/src/step_prepare.rs": "20d78e5d926886b8ed3e0de434566db87973c5f7f26de7c7f27900c176b4c4cc",
-    "wasm/converter-step-rust/src/step_units.rs": "129077266d588f00346296c3d80b51a27ca82b8334bbf08c917fd717f1fadf3a",
+    "wasm/converter-step-rust/src/step_prepare.rs": "9d0a9af04de4e663ec87f03f086e83310f75dca9a34076e7a7cab01880207fc0",
+    "wasm/converter-step-rust/src/step_units.rs": "5ffac62d1c9e60ae366fb755ca95d7f11fb792bf4b2b3fc65ffb54b33c90c9d1",
     "docs/upstream/truck/0004-refine-trimmed-surfaces-and-poles.patch": "b4e554bfeeddcdd6b85c8313d19f628c857d860151893d499b87834cddd093ab",
     "wasm/converter-step-rust/Cargo.lock": "cf6e18c136f9571f1dbab4c6e08d41e5d76bb605fc4841224c12dc25219312ea",
     "scripts/build-step-wasm.mjs": "3efe09c5ee664ab38f74961d541e01c9305889947721fa872c8dc59050505db7",
     "benchmarks/rust-engines/build-step-refined.mjs": "a970881039e8b53ae266eb267a60d35ff8e76aee630e51723ae971993a23ca88"
   },
   "wasm": {
-    "sha256": "a7fe6e147b30423e500220f2fbd69d6686983e1c1faa0048bdbf9cc978d08dbc",
-    "raw": 947729,
-    "gzip": 334212,
-    "brotli": 261101
+    "sha256": "1247ae9a38c84029f468c67a3fd8b1e48fa7fbcdc93ac62571c11f3019244f0e",
+    "raw": 949952,
+    "gzip": 334438,
+    "brotli": 261298
   },
   "limitations": [
     "Approximate preview; unresolved trimmed sphere region/orientation difference on HEAD_BACK.stp.",

@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-14",
-  "version": "0.3.11",
+  "date": "2026-12-17",
+  "version": "0.3.12",
   "unit": "bytes",
   "scope": "Current source preview runtime build (can differ from the published archive with the same base version), including Vue, CSS, workers and document/image/truck STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime, PDF character maps and standard symbol fonts, PDF image decoder and ICC WASM, and XLSX regex WASM are recorded separately from the main runtime and included in the total. Excludes OCCT, HTML, notices, source maps and source files. MB = 1000000 bytes. Package version and registry verification are recorded separately.",
   "builds": {
@@ -548,9 +548,9 @@
         },
         {
           "file": "filens-step.wasm",
-          "raw": 947729,
-          "gzip": 334212,
-          "brotli": 261101
+          "raw": 949952,
+          "gzip": 334438,
+          "brotli": 261298
         },
         {
           "file": "filens.js",
@@ -620,9 +620,9 @@
         }
       ],
       "main": {
-        "raw": 17463555,
-        "gzip": 5992988,
-        "brotli": 4731772
+        "raw": 17465778,
+        "gzip": 5993214,
+        "brotli": 4731969
       },
       "archive": {
         "raw": 1168871,
@@ -691,9 +691,9 @@
         "brotli": 39236
       },
       "total": {
-        "raw": 21370925,
-        "gzip": 8076222,
-        "brotli": 6472762
+        "raw": 21373148,
+        "gzip": 8076448,
+        "brotli": 6472959
       }
     },
     "all-in-one": {
@@ -730,9 +730,9 @@
         },
         {
           "file": "filens.js",
-          "raw": 6778861,
-          "gzip": 3150242,
-          "brotli": 2893249
+          "raw": 6779641,
+          "gzip": 3150948,
+          "brotli": 2896076
         },
         {
           "file": "media/motion-photo.js",
@@ -778,9 +778,9 @@
         }
       ],
       "main": {
-        "raw": 6778861,
-        "gzip": 3150242,
-        "brotli": 2893249
+        "raw": 6779641,
+        "gzip": 3150948,
+        "brotli": 2896076
       },
       "archive": {
         "raw": 1168871,
@@ -849,14 +849,14 @@
         "brotli": 39236
       },
       "total": {
-        "raw": 10686231,
-        "gzip": 5233476,
-        "brotli": 4634239
+        "raw": 10687011,
+        "gzip": 5234182,
+        "brotli": 4637066
       },
       "delivery": {
-        "raw": 6778861,
-        "gzip": 3098774,
-        "brotli": 2893249,
+        "raw": 6779641,
+        "gzip": 3099362,
+        "brotli": 2896076,
         "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
         "brotliEncoder": "Brotli quality 11",
         "gzipFile": "filens.js.gz",
