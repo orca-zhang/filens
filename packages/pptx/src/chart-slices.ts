@@ -15,6 +15,7 @@ export function largestSlicePercent(fractions: readonly number[]): { index: numb
     sum += Math.round(fraction * 100);
   });
   const largest = fractions[index] ?? 0;
+  if (largest === 0) return { index, fraction: 0 };
   const whole = Math.round(largest * 100) + 100 - sum;
   return { index, fraction: whole >= 0 && whole <= 100 ? whole / 100 : largest };
 }
